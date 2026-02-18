@@ -1,0 +1,1355 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RDK • Portal (Supabase Ativo)</title>
+  <meta name="description" content="Portal RDK com login real (Supabase) + rotas protegidas + dados persistidos."/>
+  <style>
+    :root{
+      --bg:#070a10;
+      --text:rgba(255,255,255,.92);
+      --muted:rgba(255,255,255,.68);
+      --shadow:0 20px 70px rgba(0,0,0,.55);
+      --stroke:rgba(255,255,255,.12);
+      --card:rgba(255,255,255,.04);
+      --card2:rgba(7,10,16,.45);
+      --radius:26px;
+      --radius2:18px;
+
+      --btn-primary:#22c55e;
+      --btn-primary-hover:#16a34a;
+      --btn-edit:#f59e0b;
+      --btn-edit-hover:#d97706;
+      --btn-danger:#ef4444;
+      --btn-danger-hover:#dc2626;
+      --btn-neutral:rgba(255,255,255,.12);
+      --btn-neutral-hover:rgba(255,255,255,.18);
+
+      --ok:#16a34a;
+      --bad:#ef4444;
+      --warn:#f59e0b;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";
+      color:var(--text);
+      background: radial-gradient(1200px 800px at 20% -10%, rgba(124,58,237,.25), transparent 60%),
+                  radial-gradient(1000px 700px at 90% 0%, rgba(246,157,26,.18), transparent 60%),
+                  radial-gradient(1100px 700px at 50% 120%, rgba(59,130,246,.10), transparent 60%),
+                  var(--bg);
+      overflow-x:hidden;
+    }
+    .glow-bg{
+      position:fixed; inset:-200px; pointer-events:none;
+      background:
+        radial-gradient(600px 400px at 15% 15%, rgba(124,58,237,.25), transparent 55%),
+        radial-gradient(700px 450px at 85% 25%, rgba(246,157,26,.15), transparent 60%),
+        radial-gradient(650px 450px at 50% 85%, rgba(14,165,233,.10), transparent 55%);
+      filter: blur(20px);
+      opacity:.9;
+    }
+
+    /* Topbar */
+    .topbar{
+      position:sticky; top:0; z-index:80;
+      backdrop-filter: blur(10px);
+      background: rgba(7,10,16,.78);
+      border-bottom:1px solid rgba(255,255,255,.10);
+    }
+    .topbar-inner{
+      max-width:1120px; margin:0 auto; padding:12px 22px;
+      display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap;
+    }
+    .brand{
+      display:flex; align-items:center; gap:12px;
+      padding:10px 12px; border:1px solid rgba(255,255,255,.08);
+      background: rgba(255,255,255,.03); border-radius:999px; backdrop-filter: blur(10px);
+    }
+    .brand img{ width:32px; height:32px; border-radius:10px; object-fit:cover; border:1px solid rgba(255,255,255,.10); }
+    .brand .name{ display:flex; flex-direction:column; gap:2px; }
+    .brand .name b{ font-size:13px; letter-spacing:.3px; }
+    .brand .name span{ font-size:11px; color:var(--muted); font-weight:700; }
+
+    .badge2{
+      display:inline-flex; gap:8px; align-items:center;
+      padding:7px 10px; border-radius:999px;
+      border:1px solid rgba(246,157,26,.30);
+      background: rgba(246,157,26,.10);
+      color: #ffd39a;
+      font-size:12px; font-weight:900;
+    }
+    .dot{ width:8px;height:8px;border-radius:99px; background: linear-gradient(180deg, #f59e0b, rgba(245,158,11,.4)); box-shadow:0 0 0 3px rgba(245,158,11,.12); }
+
+    /* Buttons */
+    .row{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+    .btn{
+      border:1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 999px;
+      font-weight: 900;
+      letter-spacing: .2px;
+      font-size: 12px;
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+      cursor:pointer;
+      user-select:none;
+      transition: transform .06s ease, filter .18s ease, background .18s ease, border-color .18s ease;
+    }
+    .btn:active{ transform: translateY(1px); }
+    .btn:disabled{ opacity:.55; cursor:not-allowed; filter:saturate(.5); }
+
+    .btn.primary{ background: var(--btn-primary); border-color: rgba(0,0,0,.18); color:#06120a; }
+    .btn.primary:hover{ background: var(--btn-primary-hover); }
+    .btn.edit{ background: var(--btn-edit); border-color: rgba(0,0,0,.18); color:#1a1203; }
+    .btn.edit:hover{ background: var(--btn-edit-hover); }
+    .btn.danger{ background: var(--btn-danger); border-color: rgba(0,0,0,.18); color:#1a0606; }
+    .btn.danger:hover{ background: var(--btn-danger-hover); }
+    .btn.neutral{ background: var(--btn-neutral); border-color: rgba(255,255,255,.16); }
+    .btn.neutral:hover{ background: var(--btn-neutral-hover); }
+    .btn.ghost{ background: transparent; border-color: rgba(255,255,255,.20); }
+    .btn.ghost:hover{ background: rgba(255,255,255,.06); }
+
+    /* Layout */
+    .shell{ max-width:1120px; margin:0 auto; padding:22px; }
+    .hero{
+      margin-top:14px;
+      border-radius: var(--radius);
+      border: 1px solid rgba(255,255,255,.10);
+      background:
+        radial-gradient(800px 500px at 15% 20%, rgba(124,58,237,.22), transparent 55%),
+        radial-gradient(900px 550px at 85% 15%, rgba(246,157,26,.14), transparent 55%),
+        rgba(255,255,255,.03);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+    .hero-inner{ padding:22px; display:flex; gap:14px; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; }
+    .hero h1{ margin:0; font-size: clamp(22px, 3.6vw, 34px); letter-spacing:-.4px; }
+    .hero p{ margin:6px 0 0; color: rgba(255,255,255,.76); max-width:70ch; line-height:1.55; font-weight:650; }
+    .hero .badge{ display:inline-flex; align-items:center; gap:10px; padding:8px 12px; border-radius:999px; border:1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.03); font-size:12px; font-weight:850; color: rgba(255,255,255,.78); }
+    .hero .dot{ background: linear-gradient(180deg, #22c55e, rgba(34,197,94,.35)); box-shadow:0 0 0 3px rgba(34,197,94,.12); }
+
+    .card{
+      margin-top:18px;
+      border:1px solid rgba(255,255,255,.10);
+      background: rgba(255,255,255,.04);
+      border-radius: 26px;
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+    .card-head{
+      display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap;
+      padding:16px; border-bottom:1px solid rgba(255,255,255,.08); background: rgba(7,10,16,.55);
+    }
+    .title{ display:flex; flex-direction:column; gap:4px; }
+    .title b{ font-size:15px; }
+    .title span{ font-size:12px; color: var(--muted); font-weight:700; }
+    .tabs{ display:flex; gap:10px; flex-wrap:wrap; }
+    .tab{
+      padding:9px 12px; border-radius:999px; border:1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.05); font-weight:850; font-size:13px; cursor:pointer;
+    }
+    .tab.active{ border-color: rgba(34,197,94,.42); background: rgba(34,197,94,.14); color: #bbf7d0; }
+    .card-body{ padding:16px; }
+
+    .cols{ display:grid; grid-template-columns: 1fr 1fr; gap:14px; }
+    @media(max-width:980px){ .cols{ grid-template-columns:1fr; } }
+
+    .box{
+      border:1px solid rgba(255,255,255,.10);
+      background: rgba(7,10,16,.45);
+      border-radius: 22px;
+      padding: 14px;
+    }
+    .box h3{ margin:0 0 10px; font-size:15px; }
+
+    .field{ display:grid; gap:7px; margin-top:10px; }
+    label{ font-size:12px; color:rgba(255,255,255,.78); font-weight:850; }
+    input, select, textarea{
+      width:100%;
+      padding:12px 12px;
+      border-radius: 14px;
+      border:1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.05);
+      color: var(--text);
+      font-weight:700;
+      outline:none;
+    }
+    textarea{ min-height: 96px; resize: vertical; }
+    input::placeholder, textarea::placeholder{ color: rgba(255,255,255,.45); }
+
+    .hint{ font-size:12px; color: rgba(255,255,255,.66); line-height:1.5; margin-top:10px; }
+    .hr{ height:1px; background: rgba(255,255,255,.10); margin:12px 0; }
+
+    .table{
+      width:100%;
+      border-collapse:separate;
+      border-spacing:0;
+      overflow:hidden;
+      border:1px solid rgba(255,255,255,.10);
+      border-radius: 18px;
+      background: rgba(255,255,255,.03);
+    }
+    .table th,.table td{
+      text-align:left;
+      padding:10px 10px;
+      border-bottom:1px solid rgba(255,255,255,.08);
+      font-size:13px;
+      vertical-align:top;
+    }
+    .table th{ color: rgba(255,255,255,.78); font-weight:900; }
+    .table tr:nth-child(2n) td{ background: rgba(255,255,255,.02); }
+    .table tr:last-child td{ border-bottom:none; }
+
+    .pill{ display:inline-flex; padding:6px 10px; border-radius:999px; border:1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.04); font-weight:900; font-size:12px; }
+    .pill.ok{ border-color: rgba(22,163,74,.35); background: rgba(22,163,74,.10); }
+    .pill.warn{ border-color: rgba(245,158,11,.40); background: rgba(245,158,11,.12); }
+    .pill.bad{ border-color: rgba(239,68,68,.40); background: rgba(239,68,68,.10); }
+
+    /* Action bar: cancel left, primary right */
+    .actions-bar{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      flex-wrap:wrap;
+      margin-top:12px;
+    }
+    .actions-left, .actions-right{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+    @media(max-width:640px){
+      .actions-bar{ flex-direction:column; align-items:stretch; }
+      .actions-left, .actions-right{ width:100%; }
+      .actions-left .btn, .actions-right .btn{ width:100%; justify-content:center; }
+    }
+
+    /* Toast */
+    .toast{
+      position:fixed; left:50%; bottom:18px; transform: translateX(-50%) translateY(20px);
+      min-width:min(620px, calc(100vw - 32px));
+      border:1px solid rgba(255,255,255,.14);
+      background: rgba(7,10,16,.88);
+      border-radius: 18px;
+      padding:12px 14px;
+      box-shadow: 0 26px 90px rgba(0,0,0,.55);
+      opacity:0; pointer-events:none;
+      transition: opacity .25s ease, transform .25s ease;
+      z-index:120;
+    }
+    .toast.in{ opacity:1; transform: translateX(-50%) translateY(0); pointer-events:auto; }
+    .toast b{ display:block; font-size:13px; margin-bottom:2px; }
+    .toast span{ display:block; font-size:12px; color: rgba(255,255,255,.72); line-height:1.4; }
+
+    /* Modal */
+    .modal-backdrop{
+      position:fixed; inset:0; background: rgba(0,0,0,.55);
+      display:none; align-items:center; justify-content:center;
+      padding:18px; z-index:200;
+    }
+    .modal-backdrop.open{ display:flex; }
+    .modal{
+      width:min(860px, 100%);
+      border-radius: 24px;
+      border:1px solid rgba(255,255,255,.14);
+      background: rgba(7,10,16,.92);
+      box-shadow: 0 26px 90px rgba(0,0,0,.65);
+      overflow:hidden;
+    }
+    .modal-head{ padding:14px 16px; border-bottom:1px solid rgba(255,255,255,.10); display:flex; align-items:center; justify-content:space-between; gap:10px; }
+    .modal-head b{ font-size:14px; }
+    .modal-body{ padding:16px; }
+    .grid2{ display:grid; grid-template-columns: 1fr 1fr; gap:12px; }
+    @media(max-width:720px){ .grid2{ grid-template-columns:1fr; } }
+    .hide{ display:none !important; }
+    .muted{ color: var(--muted); }
+    .mini{ font-size:12px; color: rgba(255,255,255,.70); font-weight:650; line-height:1.5; }
+    .right{ text-align:right; }
+  
+    /* Password toggle */
+    .pw-wrap{ position:relative; display:flex; align-items:center; }
+    .pw-wrap input{ padding-right:92px; }
+    .pw-toggle{
+      position:absolute; right:10px; top:50%; transform:translateY(-50%);
+      border:1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      color: rgba(255,255,255,.85);
+      padding:6px 10px;
+      border-radius: 10px;
+      font-weight: 800;
+      font-size: 12px;
+      cursor:pointer;
+    }
+    .pw-toggle:hover{ background: rgba(255,255,255,.10); }
+
+  </style>
+</head>
+<body>
+  <div class="glow-bg" aria-hidden="true"></div>
+
+  <div class="topbar">
+    <div class="topbar-inner">
+      <div class="row" style="gap:10px">
+        <a class="brand" href="#" aria-label="RDK Portal">
+          <img src="logo.jpg.jpg" alt="Logo RDK" onerror="this.onerror=null;this.src='logo.jpg';" />
+          <div class="name">
+            <b>RDK • Portal</b>
+            <span>Supabase ativo (login real + banco)</span>
+          </div>
+        </a>
+        <span class="badge2" id="sessionBadge"><span class="dot"></span> Não autenticado</span>
+      </div>
+
+      <div class="row">
+        <a class="btn neutral" href="/" id="btnBackSite">⬅️ Voltar pro site</a>
+        <button class="btn neutral" id="btnGoLogin" type="button">🔐 Login</button>
+        <button class="btn neutral" id="btnGoResetTop" type="button">🔁 Esqueci a senha</button>
+        <button class="btn danger" id="btnLogout" type="button">🚪 Sair</button>
+      </div>
+    </div>
+  </div>
+
+  <main class="shell">
+    <section class="card">
+      <div class="card-head">
+        <div class="title">
+          <b id="viewTitle">Login</b>
+          <span id="viewSubtitle">Entre com e-mail e senha.</span>
+        </div>
+</div>
+
+      <div class="card-body">
+        <!-- LOGIN -->
+        <div id="viewLogin">
+          <div class="box" style="max-width:560px">
+            <h3>Entrar</h3>
+
+            <div class="field">
+              <label for="email">E-mail</label>
+              <input id="email" type="email" placeholder="ex: cliente@empresa.com" autocomplete="username" />
+            </div>
+
+            <div class="field pw-field">
+              <label for="password">Senha</label>
+              <div class="pw-wrap">
+                <input id="password" type="password" placeholder="••••••••" autocomplete="current-password" />
+                <button class="pw-toggle" type="button" data-pw-toggle="password" aria-label="Mostrar/ocultar senha">Mostrar</button>
+              </div>
+            </div>
+
+            <div class="actions-bar">
+              <div class="actions-left">
+                <button class="btn neutral" id="btnGoResetInline" type="button">🔁 Esqueci a senha</button>
+              </div>
+              <div class="actions-right">
+                <button class="btn primary" id="btnLogin" type="button">✅ Entrar</button>
+              </div>
+            </div>
+
+            <div class="hint">
+              Se for a primeira vez que você abre o portal neste navegador, configure a conexão do Supabase:
+              <a href="#" id="lnkSettings" style="text-decoration:underline; color:rgba(255,255,255,.85); font-weight:900;">Configurar conexão</a>
+            </div>
+          </div>
+        </div>
+
+        <!-- CLIENT -->
+        <div id="viewClient" class="hide">
+          <div class="cols">
+            <div class="box">
+              <div class="row" style="justify-content:space-between">
+                <h3 style="margin:0">Meus contratos</h3>
+                <span class="pill ok" id="clientWelcome">—</span>
+              </div>
+
+              <table class="table" aria-label="Contratos do cliente">
+                <thead>
+                  <tr>
+                    <th>Nº</th>
+                    <th>Serviço</th>
+                    <th>Vigência</th>
+                    <th>Valor</th>
+                    <th>Status</th>
+                    <th class="right">Ação</th>
+                  </tr>
+                </thead>
+                <tbody id="clientContracts"></tbody>
+              </table>
+
+              <div class="hint">
+                Para “Baixar PDF”, o contrato precisa estar com PDF enviado no Supabase Storage (bucket: <b>contracts</b>).
+              </div>
+            </div>
+
+            <div class="box">
+              <h3>Alertas</h3>
+              <p class="mini" id="clientAlerts">—</p>
+              <div class="hr"></div>
+              <h3>Histórico / agendamentos</h3>
+              <table class="table" aria-label="Manutenções">
+                <thead>
+                  <tr>
+                    <th>Data</th>
+                    <th>Tipo</th>
+                    <th>Contrato</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="clientMaintenance"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ADMIN -->
+        <div id="viewAdmin" class="hide">
+          <div class="cols">
+            <div class="box">
+              <div class="row" style="justify-content:space-between">
+                <h3 style="margin:0">Admin • Dashboard</h3>
+                <div class="row">
+                  <button class="btn edit" id="btnNewClient" type="button">➕ Novo cliente</button>
+                  <button class="btn edit" id="btnNewContract" type="button">➕ Novo contrato</button>
+                  <button class="btn edit" id="btnNewMaint" type="button">➕ Nova manutenção</button>
+                </div>
+              </div>
+
+              <div class="hr"></div>
+
+              <table class="table" aria-label="Clientes">
+                <thead>
+                  <tr>
+                    <th>Cliente</th>
+                    <th>CPF/CNPJ</th>
+                    <th>E-mail</th>
+                    <th>Status</th>
+                    <th class="right">Ações</th>
+                  </tr>
+                </thead>
+                <tbody id="adminClients"></tbody>
+              </table>
+
+              <div class="hint">Dica: no admin, você pode editar e inativar clientes. (Persistência no banco)</div>
+            </div>
+
+            <div class="box">
+              <h3>Contratos & Manutenções (resumo)</h3>
+
+              <div class="hr"></div>
+
+              <h3 style="margin:0 0 10px">Próximas manutenções</h3>
+              <table class="table" aria-label="Manutenções futuras">
+                <thead>
+                  <tr>
+                    <th>Data</th>
+                    <th>Cliente</th>
+                    <th>Contrato</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="adminMaint"></tbody>
+              </table>
+
+              <div class="hr"></div>
+
+              <div class="actions-bar">
+                <div class="actions-left">
+                  <button class="btn neutral" id="btnRefreshAdmin" type="button">🔄 Atualizar</button>
+                </div>
+                <div class="actions-right">
+                  <button class="btn edit" id="btnHowRls" type="button">🛡️ Regras de acesso (RLS)</button>
+                </div>
+              </div>
+
+              <p class="hint">
+                Para ativar e-mail automático (agendamento), use Netlify Functions + Resend/SendGrid (modelo incluso no arquivo JS).
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- RESET -->
+        <div id="viewReset" class="hide">
+          <div class="cols">
+            <div class="box">
+              <h3>Recuperar senha</h3>
+              <p class="mini">
+                Isso aqui é real: o Supabase envia o e-mail de recuperação (precisa configurar “Email” no Supabase Auth).
+              </p>
+
+              <div class="field">
+                <label for="resetEmail">E-mail cadastrado</label>
+                <input id="resetEmail" type="email" placeholder="ex: cliente@rdk.com" autocomplete="email" />
+              </div>
+
+              <div class="actions-bar">
+                <div class="actions-left">
+                  <button class="btn neutral" id="btnBackToLogin" type="button">⬅️ Voltar</button>
+                </div>
+                <div class="actions-right">
+                  <button class="btn primary" id="btnSendReset" type="button">📩 Enviar link</button>
+                </div>
+              </div>
+
+              <div class="hint">
+                Configure no Supabase: Authentication → URL Configuration (Site URL e Redirect URLs) para o link cair no seu domínio do Netlify.
+              </div>
+            </div>
+
+            <div class="box">
+              <h3>Checklist rápido</h3>
+              <p class="mini">
+                • Crie as tabelas/policies com o SQL que eu te dei (arquivo .sql)<br/>
+                • Crie bucket “contracts” no Storage (privado)<br/>
+                • Em Auth → Users, crie usuário admin e marque o perfil como admin na tabela profiles
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODALS -->
+  <div class="modal-backdrop" id="modalBackdrop" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-head">
+        <b id="modalTitle">Modal</b>
+        <button class="btn neutral" id="btnCloseModal" type="button">✖️ Fechar</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast" role="status" aria-live="polite">
+    <b id="toastTitle">Ok</b>
+    <span id="toastMsg">Mensagem.</span>
+  </div>
+
+  <script type="module">
+    import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+
+    /* =========
+      CONFIG
+      ========= */
+    const CFG_KEY = "rdk_supabase_cfg_v1";
+    const getCfg = () => {
+      try { return JSON.parse(localStorage.getItem(CFG_KEY) || "null"); } catch { return null; }
+    };
+    const setCfg = (cfg) => localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+
+    let supabase = null;
+
+    function ensureClient() {
+      const cfg = getCfg();
+      if (!cfg?.url || !cfg?.anonKey) return null;
+      if (supabase) return supabase;
+      supabase = createClient(cfg.url, cfg.anonKey, {
+        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+      });
+      return supabase;
+    }
+
+    /* =========
+      UI helpers
+      ========= */
+    const el = (id) => document.getElementById(id);
+
+    function toast(title, msg){
+      el("toastTitle").textContent = title;
+      el("toastMsg").textContent = msg;
+      el("toast").classList.add("in");
+      clearTimeout(toast._t);
+      toast._t = setTimeout(()=> el("toast").classList.remove("in"), 3200);
+    }
+
+    const views = {
+      login: el("viewLogin"),
+      client: el("viewClient"),
+      admin: el("viewAdmin"),
+      reset: el("viewReset"),
+    };
+    const viewTitle = el("viewTitle");
+    const viewSubtitle = el("viewSubtitle");
+    function showView(key){
+      if(key === "login"){ viewTitle.textContent = "Login"; viewSubtitle.textContent = "Entre com e-mail e senha."; }
+      if(key === "reset"){ viewTitle.textContent = "Recuperar senha"; viewSubtitle.textContent = "Link de recuperação por e-mail (Supabase)."; }
+      if(key === "client"){ viewTitle.textContent = "Área do cliente"; viewSubtitle.textContent = "Seus contratos e manutenções (do banco)."; }
+      if(key === "admin"){ viewTitle.textContent = "Admin"; viewSubtitle.textContent = "Gestão (CRUD) com persistência."; }
+    }
+
+    function fmtMoney(v){
+      if (v == null) return "—";
+      return Number(v).toLocaleString('pt-BR', { style:'currency', currency:'BRL' });
+    }
+    function pillStatus(status){
+      const s = (status || "").toLowerCase();
+      if (s === "ativo") return '<span class="pill ok">Ativo</span>';
+      if (s === "suspenso") return '<span class="pill warn">Suspenso</span>';
+      if (s === "encerrado" || s === "vencido") return '<span class="pill bad">Encerrado</span>';
+      if (s === "agendada") return '<span class="pill warn">Agendada</span>';
+      if (s === "realizada") return '<span class="pill ok">Realizada</span>';
+      if (s === "cancelada") return '<span class="pill bad">Cancelada</span>';
+      return '<span class="pill">' + (status || "—") + '</span>';
+    }
+
+    /* =========
+      Modal
+      ========= */
+    const backdrop = el("modalBackdrop");
+    const modalTitle = el("modalTitle");
+    const modalBody = el("modalBody");
+
+    function openModal(title, html){
+      modalTitle.textContent = title;
+      modalBody.innerHTML = html;
+      backdrop.classList.add("open");
+      backdrop.setAttribute("aria-hidden", "false");
+    }
+    function closeModal(){
+      backdrop.classList.remove("open");
+      backdrop.setAttribute("aria-hidden", "true");
+      modalBody.innerHTML = "";
+    }
+    el("btnCloseModal").addEventListener("click", closeModal);
+    backdrop.addEventListener("click", (e) => { if(e.target === backdrop) closeModal(); });
+
+    /* =========
+      Auth & Profile
+      ========= */
+    async function getSession(){
+      const sb = ensureClient();
+      if (!sb) return null;
+      const { data } = await sb.auth.getSession();
+      return data.session || null;
+    }
+
+    async function getProfile(userId){
+      const sb = ensureClient();
+      const { data, error } = await sb.from("profiles").select("*").eq("id", userId).single();
+      if (error) throw error;
+      return data;
+    }
+
+    async function syncTopbar(){
+      const badge = el("sessionBadge");
+      const cfg = getCfg();
+      const sb = ensureClient();
+      if(!sb){
+        badge.innerHTML = '<span class="dot"></span> Não autenticado';
+        return;
+      }
+      const session = await getSession();
+      if(!session){
+        badge.innerHTML = '<span class="dot"></span> Não autenticado';
+        return;
+      }
+      try{
+        const profile = await getProfile(session.user.id);
+        const roleLabel = profile.role === "admin" ? "Admin" : "Cliente";
+        badge.innerHTML = '<span class="dot"></span> ' + roleLabel + ' • ' + (profile.email || session.user.email);
+      }catch{
+        badge.innerHTML = '<span class="dot"></span> Logado • ' + session.user.email;
+      }
+    }
+
+    async function requireRole(role){
+      const session = await getSession();
+      if(!session) return { ok:false, reason:"not_logged" };
+      const profile = await getProfile(session.user.id);
+      if(role === "any") return { ok:true, profile };
+      if(profile.role !== role) return { ok:false, reason:"wrong_role", profile };
+      return { ok:true, profile };
+    }
+
+    /* =========
+      Routing
+      ========= */
+    async function goLogin(){ showView("login"); }
+    async function goReset(){ showView("reset"); }
+
+    async function goClient(){
+      const sb = ensureClient();
+      if(!sb){ toast("Configuração", "Primeiro configure o Supabase em “Config Supabase”."); return; }
+      try{
+        const r = await requireRole("client");
+        if(!r.ok){
+          if(r.reason === "not_logged"){ toast("Acesso negado", "Faça login para acessar a área do cliente."); return goLogin(); }
+          toast("Acesso negado", "Você está logado como admin. Use a aba Admin.");
+          return goAdmin();
+        }
+        await hydrateClient(r.profile);
+        showView("client");
+      }catch(e){
+        toast("Erro", e.message || "Falha ao abrir área do cliente.");
+      }
+    }
+
+    async function goAdmin(){
+      const sb = ensureClient();
+      if(!sb){ toast("Configuração", "Primeiro configure o Supabase em “Config Supabase”."); return; }
+      try{
+        const r = await requireRole("admin");
+        if(!r.ok){
+          if(r.reason === "not_logged"){ toast("Acesso negado", "Faça login para acessar o admin."); return goLogin(); }
+          toast("Acesso negado", "Você está logado como cliente. Use a aba Cliente.");
+          return goClient();
+        }
+        await hydrateAdmin();
+        showView("admin");
+      }catch(e){
+        toast("Erro", e.message || "Falha ao abrir admin.");
+      }
+    }
+
+    /* =========
+      CLIENT VIEW (DB)
+      ========= */
+    async function downloadContractPdf(contractId){
+      const sb = ensureClient();
+      // In the SQL setup we store pdf_path (e.g. "contracts/<contractId>.pdf" or any path)
+      const { data, error } = await sb.from("contracts").select("pdf_path, number").eq("id", contractId).single();
+      if(error) throw error;
+      if(!data?.pdf_path){ toast("Sem PDF", "Este contrato ainda não tem PDF enviado."); return; }
+
+      const { data: signed, error: sErr } = await sb.storage.from("contracts").createSignedUrl(data.pdf_path, 60);
+      if(sErr) throw sErr;
+      window.open(signed.signedUrl, "_blank", "noopener,noreferrer");
+    }
+
+    async function hydrateClient(profile){
+      el("clientWelcome").textContent = "👤 " + (profile.full_name || "Cliente");
+      const sb = ensureClient();
+
+      // Contracts for this client
+      const { data: contracts, error: cErr } = await sb
+        .from("contracts")
+        .select("id, number, service_type, start_date, end_date, monthly_value, status")
+        .eq("client_id", profile.id)
+        .order("start_date", { ascending:false });
+
+      if(cErr) throw cErr;
+
+      el("clientContracts").innerHTML = (contracts?.length ? contracts : []).map(c => `
+        <tr>
+          <td><b>${c.number}</b></td>
+          <td>${c.service_type || "—"}</td>
+          <td>${(c.start_date || "—")} → ${(c.end_date || "—")}</td>
+          <td>${fmtMoney(c.monthly_value)}</td>
+          <td>${pillStatus(c.status)}</td>
+          <td class="right">
+            <button class="btn neutral" data-pdf="${c.id}" type="button">📄 PDF</button>
+          </td>
+        </tr>
+      `).join("") || `<tr><td colspan="6" class="mini">Nenhum contrato encontrado.</td></tr>`;
+
+      // Maintenance list (history + future)
+      const { data: maint, error: mErr } = await sb
+        .from("maintenances")
+        .select("scheduled_at, type, status, contract_id, contracts(number)")
+        .eq("client_id", profile.id)
+        .order("scheduled_at", { ascending:false })
+        .limit(30);
+
+      if(mErr) throw mErr;
+
+      el("clientMaintenance").innerHTML = (maint?.length ? maint : []).map(m => `
+        <tr>
+          <td>${(m.scheduled_at || "").replace("T"," ").slice(0,16) || "—"}</td>
+          <td>${m.type || "—"}</td>
+          <td><b>${m.contracts?.number || "—"}</b></td>
+          <td>${pillStatus(m.status)}</td>
+        </tr>
+      `).join("") || `<tr><td colspan="4" class="mini">Sem registros.</td></tr>`;
+
+      // Alerts: next scheduled
+      const next = (maint || []).filter(x => (x.status || "").toLowerCase() === "agendada")
+                                .sort((a,b)=> (a.scheduled_at || "").localeCompare(b.scheduled_at || ""))[0];
+      if(next){
+        el("clientAlerts").innerHTML = `⚠️ Você tem manutenção <b>${next.type}</b> agendada para <b>${next.scheduled_at.replace("T"," ").slice(0,16)}</b>.`;
+      } else {
+        el("clientAlerts").textContent = "Nenhum alerta no momento.";
+      }
+
+      document.querySelectorAll("[data-pdf]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          try{ await downloadContractPdf(btn.getAttribute("data-pdf")); }
+          catch(e){ toast("Erro", e.message || "Falha ao abrir PDF."); }
+        });
+      });
+    }
+
+    /* =========
+      ADMIN VIEW (CRUD básico)
+      ========= */
+    async function hydrateAdmin(){
+      const sb = ensureClient();
+
+      // Clients
+      const { data: clients, error: clErr } = await sb
+        .from("profiles")
+        .select("id, full_name, document, email, phone, status, role")
+        .eq("role", "client")
+        .order("full_name", { ascending:true });
+
+      if(clErr) throw clErr;
+
+      el("adminClients").innerHTML = (clients?.length ? clients : []).map(c => `
+        <tr>
+          <td><b>${c.full_name || "—"}</b></td>
+          <td>${c.document || "—"}</td>
+          <td>${c.email || "—"}</td>
+          <td>${pillStatus(c.status || "ativo")}</td>
+          <td class="right">
+            <button class="btn edit" data-edit-client="${c.id}" type="button">Editar</button>
+            <button class="btn neutral" data-disable-client="${c.id}" type="button">Inativar</button>
+            <button class="btn danger" data-delete-client="${c.id}" data-delete-email="${c.email || ""}" type="button">Excluir</button>
+          </td>
+        </tr>
+      `).join("") || `<tr><td colspan="5" class="mini">Nenhum cliente.</td></tr>`;
+
+      // Upcoming maintenances
+      const { data: maint, error: mErr } = await sb
+        .from("maintenances")
+        .select("scheduled_at, status, type, client_id, contracts(number), profiles(full_name)")
+        .order("scheduled_at", { ascending:true })
+        .limit(20);
+
+      if(mErr) throw mErr;
+
+      el("adminMaint").innerHTML = (maint?.length ? maint : []).map(m => `
+        <tr>
+          <td>${(m.scheduled_at || "").replace("T"," ").slice(0,16) || "—"}</td>
+          <td>${m.profiles?.full_name || "—"}</td>
+          <td><b>${m.contracts?.number || "—"}</b></td>
+          <td>${pillStatus(m.status)}</td>
+        </tr>
+      `).join("") || `<tr><td colspan="4" class="mini">Nenhuma manutenção.</td></tr>`;
+
+      // Wire actions
+      document.querySelectorAll("[data-edit-client]").forEach(btn => btn.addEventListener("click", () => openEditClient(btn.getAttribute("data-edit-client"))));
+      document.querySelectorAll("[data-disable-client]").forEach(btn => btn.addEventListener("click", () => disableClient(btn.getAttribute("data-disable-client"))));
+    }
+
+    function required(val){ return val != null && String(val).trim().length > 0; }
+
+    function bindPasswordToggles(scope=document){
+      scope.querySelectorAll("[data-pw-toggle]").forEach(btn => {
+        if(btn.__bound) return;
+        btn.__bound = true;
+        btn.addEventListener("click", () => {
+          const id = btn.getAttribute("data-pw-toggle");
+          const input = scope.getElementById ? scope.getElementById(id) : document.getElementById(id);
+          if(!input) return;
+          const isPass = input.getAttribute("type") === "password";
+          input.setAttribute("type", isPass ? "text" : "password");
+          btn.textContent = isPass ? "Ocultar" : "Mostrar";
+        });
+      });
+    }
+
+    async function openNewClient(){
+      openModal("➕ Novo cliente", `
+        <div class="grid2">
+          <div class="field"><label>Nome completo *</label><input id="f_full_name" placeholder="Nome do cliente"></div>
+          <div class="field"><label>CPF/CNPJ *</label><input id="f_document" placeholder="000.000.000-00"></div>
+          <div class="field"><label>E-mail *</label><input id="f_email" type="email" placeholder="cliente@empresa.com"></div>
+          <div class="field"><label>Telefone</label><input id="f_phone" placeholder="(11) 99999-9999"></div>
+          <div class="field"><label>Endereço</label><input id="f_address" placeholder="Rua, nº, bairro, cidade"></div>
+          <div class="field"><label>Status</label>
+            <select id="f_status"><option value="ativo">Ativo</option><option value="inativo">Inativo</option></select>
+          </div>
+          <div class="field pw-field"><label>Senha (criar acesso) *</label>
+            <div class="pw-wrap">
+              <input id="f_password" type="password" placeholder="mín. 6 caracteres">
+              <button class="pw-toggle" type="button" data-pw-toggle="f_password">Mostrar</button>
+            </div>
+          </div>
+          <div class="field pw-field"><label>Confirmar senha *</label>
+            <div class="pw-wrap">
+              <input id="f_password2" type="password" placeholder="repita a senha">
+              <button class="pw-toggle" type="button" data-pw-toggle="f_password2">Mostrar</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="actions-bar">
+          <div class="actions-left">
+            <button class="btn neutral" id="m_cancel" type="button">⬅️ Cancelar</button>
+          </div>
+          <div class="actions-right">
+            <button class="btn primary" id="m_save" type="button">💾 Salvar</button>
+          </div>
+        </div>
+
+        <p class="hint">
+          Este cadastro cria o usuário no <b>Supabase Auth</b> e também o perfil em <b>profiles</b> via <b>Netlify Function</b> (server-side).
+          <br/>Se a Function não estiver configurada, o cadastro vai falhar.
+        </p>
+      `);
+
+      document.getElementById("m_cancel").onclick = closeModal;
+      document.getElementById("m_save").onclick = async () => {
+        const full_name = document.getElementById("f_full_name").value;
+        const documentId = document.getElementById("f_document").value;
+        const email = document.getElementById("f_email").value.trim().toLowerCase();
+        const phone = document.getElementById("f_phone").value;
+        const address = document.getElementById("f_address").value;
+        const status = document.getElementById("f_status").value;
+        const password = document.getElementById("f_password").value;
+        const password2 = document.getElementById("f_password2").value;
+
+        // Validation
+        if(!required(full_name) || !required(documentId) || !required(email) || !required(password) || !required(password2)){
+          return toast("Validação", "Preencha os campos obrigatórios (*)");
+        }
+        if(password.length < 6) return toast("Validação", "A senha precisa ter no mínimo 6 caracteres.");
+        if(password !== password2) return toast("Validação", "As senhas não conferem.");
+
+        try{
+          const res = await fetch("/api/create-user", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              role: "client",
+              full_name,
+              document: documentId,
+              email,
+              phone,
+              address,
+              status,
+              password
+            })
+          });
+
+          const out = await res.json().catch(()=> ({}));
+          if(!res.ok){
+            throw new Error(out?.error || "Falha ao criar usuário. Confira as variáveis no Netlify.");
+          }
+
+          toast("Sucesso", "Cliente criado com login e senha.");
+          closeModal();
+          await hydrateAdmin();
+        }catch(e){
+          toast("Erro", e.message || "Falha ao salvar.");
+        }
+      };
+    }
+
+    async function openEditClient(clientId){
+      try{
+        const sb = ensureClient();
+        const { data, error } = await sb.from("profiles").select("*").eq("id", clientId).single();
+        if(error) throw error;
+
+        openModal("✏️ Editar cliente", `
+          <div class="grid2">
+            <div class="field"><label>Nome completo *</label><input id="f_full_name" value="${escapeHtml(data.full_name || "")}"></div>
+            <div class="field"><label>CPF/CNPJ *</label><input id="f_document" value="${escapeHtml(data.document || "")}"></div>
+            <div class="field"><label>E-mail *</label><input id="f_email" type="email" value="${escapeHtml(data.email || "")}"></div>
+            <div class="field"><label>Telefone</label><input id="f_phone" value="${escapeHtml(data.phone || "")}"></div>
+            <div class="field"><label>Endereço</label><input id="f_address" value="${escapeHtml(data.address || "")}"></div>
+            <div class="field"><label>Status</label>
+              <select id="f_status">
+                <option value="ativo" ${data.status==="ativo"?"selected":""}>Ativo</option>
+                <option value="inativo" ${data.status==="inativo"?"selected":""}>Inativo</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="actions-bar">
+            <div class="actions-left">
+              <button class="btn neutral" id="m_cancel" type="button">⬅️ Cancelar</button>
+            </div>
+            <div class="actions-right">
+              <button class="btn primary" id="m_save" type="button">💾 Salvar</button>
+            </div>
+          </div>
+        `);
+
+        document.getElementById("m_cancel").onclick = closeModal;
+        document.getElementById("m_save").onclick = async () => {
+          const full_name = document.getElementById("f_full_name").value;
+          const documentId = document.getElementById("f_document").value;
+          const email = document.getElementById("f_email").value.trim().toLowerCase();
+          const phone = document.getElementById("f_phone").value;
+          const address = document.getElementById("f_address").value;
+          const status = document.getElementById("f_status").value;
+
+          if(!required(full_name) || !required(documentId) || !required(email)){
+            return toast("Validação", "Preencha os campos obrigatórios (*)");
+          }
+
+          try{
+            const { error: upErr } = await sb.from("profiles").update({
+              full_name, document: documentId, email, phone, address, status
+            }).eq("id", clientId);
+            if(upErr) throw upErr;
+            toast("Sucesso", "Cliente atualizado.");
+            closeModal();
+            await hydrateAdmin();
+          }catch(e){
+            toast("Erro", e.message || "Falha ao atualizar.");
+          }
+        };
+
+      }catch(e){
+        toast("Erro", e.message || "Falha ao abrir edição.");
+      }
+    }
+
+    async function disableClient(clientId){
+      if(!confirm("Inativar este cliente?")) return;
+      try{
+        const sb = ensureClient();
+        const { error } = await sb.from("profiles").update({ status:"inativo" }).eq("id", clientId);
+        if(error) throw error;
+        toast("Sucesso", "Cliente inativado.");
+        await hydrateAdmin();
+      }catch(e){
+        toast("Erro", e.message || "Falha ao inativar.");
+      }
+    }
+
+async function deleteClientPermanently(clientId, email){
+      const label = email ? ` (${email})` : "";
+      if(!confirm("Excluir DEFINITIVAMENTE este cliente" + label + "?\n\nIsso removerá o usuário e dados relacionados. Esta ação não pode ser desfeita.")) return;
+      try{
+        const res = await fetch("/api/delete-user", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: clientId })
+        });
+        const out = await res.json().catch(()=> ({}));
+        if(!res.ok) throw new Error(out?.error || "Falha ao excluir cliente.");
+        toast("Sucesso", "Cliente excluído definitivamente.");
+        await hydrateAdmin();
+      }catch(e){
+        toast("Erro", e.message || "Falha ao excluir.");
+      }
+    }
+
+    async function openNewContract(){
+      const sb = ensureClient();
+      const { data: clients } = await sb.from("profiles").select("id, full_name, document").eq("role","client").order("full_name");
+      const clientOptions = (clients || []).map(c => `<option value="${c.id}">${escapeHtml(c.full_name || "—")} • ${escapeHtml(c.document || "")}</option>`).join("");
+
+      openModal("➕ Novo contrato", `
+        <div class="grid2">
+          <div class="field"><label>Nº do contrato *</label><input id="c_number" placeholder="RDK-2026-001"></div>
+          <div class="field"><label>Cliente vinculado *</label>
+            <select id="c_client">${clientOptions}</select>
+          </div>
+          <div class="field"><label>Tipo / serviço *</label><input id="c_service" placeholder="Manutenção CFTV + Alarme"></div>
+          <div class="field"><label>Equipamentos cobertos</label><input id="c_equip" placeholder="Ex: 8 câmeras, DVR..."></div>
+          <div class="field"><label>Início *</label><input id="c_start" type="date"></div>
+          <div class="field"><label>Vencimento *</label><input id="c_end" type="date"></div>
+          <div class="field"><label>Valor mensal *</label><input id="c_value" type="number" step="0.01" placeholder="249.90"></div>
+          <div class="field"><label>Status</label>
+            <select id="c_status"><option value="ativo">Ativo</option><option value="suspenso">Suspenso</option><option value="encerrado">Encerrado</option></select>
+          </div>
+          <div class="field" style="grid-column:1/-1">
+            <label>PDF do contrato (opcional)</label>
+            <input id="c_pdf" type="file" accept="application/pdf">
+            <div class="mini muted">Upload vai para bucket <b>contracts</b> (privado). Você precisa criar o bucket no Supabase.</div>
+          </div>
+        </div>
+
+        <div class="actions-bar">
+          <div class="actions-left">
+            <button class="btn neutral" id="m_cancel" type="button">⬅️ Cancelar</button>
+          </div>
+          <div class="actions-right">
+            <button class="btn primary" id="m_save" type="button">💾 Salvar</button>
+          </div>
+        </div>
+      `);
+
+      document.getElementById("m_cancel").onclick = closeModal;
+      document.getElementById("m_save").onclick = async () => {
+        const number = document.getElementById("c_number").value.trim();
+        const client_id = document.getElementById("c_client").value;
+        const service_type = document.getElementById("c_service").value.trim();
+        const equipment = document.getElementById("c_equip").value.trim();
+        const start_date = document.getElementById("c_start").value;
+        const end_date = document.getElementById("c_end").value;
+        const monthly_value = document.getElementById("c_value").value;
+        const status = document.getElementById("c_status").value;
+        const pdfFile = document.getElementById("c_pdf").files[0] || null;
+
+        if(!required(number) || !required(client_id) || !required(service_type) || !required(start_date) || !required(end_date) || !required(monthly_value)){
+          return toast("Validação", "Preencha os campos obrigatórios (*)");
+        }
+
+        try{
+          let pdf_path = null;
+          if(pdfFile){
+            const path = `contracts/${client_id}/${Date.now()}_${pdfFile.name}`.replaceAll(" ", "_");
+            const { error: upErr } = await sb.storage.from("contracts").upload(path, pdfFile, { upsert:false, contentType:"application/pdf" });
+            if(upErr) throw upErr;
+            pdf_path = path;
+          }
+
+          const { error } = await sb.from("contracts").insert({
+            number, client_id, service_type, equipment, start_date, end_date,
+            monthly_value: Number(monthly_value), status, pdf_path
+          });
+          if(error) throw error;
+
+          toast("Sucesso", "Contrato criado.");
+          closeModal();
+          await hydrateAdmin();
+        }catch(e){
+          toast("Erro", e.message || "Falha ao criar contrato.");
+        }
+      };
+    }
+
+    async function openNewMaint(){
+      const sb = ensureClient();
+      const { data: clients } = await sb.from("profiles").select("id, full_name, document").eq("role","client").order("full_name");
+      const clientOptions = (clients || []).map(c => `<option value="${c.id}">${escapeHtml(c.full_name || "—")} • ${escapeHtml(c.document || "")}</option>`).join("");
+
+      openModal("➕ Nova manutenção", `
+        <div class="grid2">
+          <div class="field"><label>Cliente *</label><select id="m_client">${clientOptions}</select></div>
+          <div class="field"><label>Contrato *</label><select id="m_contract"><option value="">Selecione o cliente primeiro</option></select></div>
+          <div class="field"><label>Tipo *</label>
+            <select id="m_type"><option value="preventiva">Preventiva</option><option value="corretiva">Corretiva</option></select>
+          </div>
+          <div class="field"><label>Data e hora *</label><input id="m_dt" type="datetime-local"></div>
+          <div class="field"><label>Técnico responsável</label><input id="m_tech" placeholder="Nome do técnico"></div>
+          <div class="field"><label>Status</label>
+            <select id="m_status"><option value="agendada">Agendada</option><option value="realizada">Realizada</option><option value="cancelada">Cancelada</option></select>
+          </div>
+          <div class="field" style="grid-column:1/-1"><label>Equipamentos / checklist</label><input id="m_eq" placeholder="Ex: câmeras 1-8, DVR, sensores..."></div>
+          <div class="field" style="grid-column:1/-1"><label>Observações</label><textarea id="m_obs" placeholder="Observações pré/pós visita..."></textarea></div>
+        </div>
+
+        <div class="actions-bar">
+          <div class="actions-left">
+            <button class="btn neutral" id="m_cancel" type="button">⬅️ Cancelar</button>
+          </div>
+          <div class="actions-right">
+            <button class="btn primary" id="m_save" type="button">💾 Salvar</button>
+          </div>
+        </div>
+      `);
+
+      const clientSel = document.getElementById("m_client");
+      const contractSel = document.getElementById("m_contract");
+
+      async function loadContractsForClient(clientId){
+        const { data: contracts, error } = await sb.from("contracts").select("id, number").eq("client_id", clientId).order("start_date", { ascending:false });
+        if(error){ toast("Erro", error.message); return; }
+        contractSel.innerHTML = (contracts || []).map(c => `<option value="${c.id}">${escapeHtml(c.number)}</option>`).join("") || '<option value="">Nenhum contrato</option>';
+      }
+
+      clientSel.addEventListener("change", () => loadContractsForClient(clientSel.value));
+      await loadContractsForClient(clientSel.value);
+
+      document.getElementById("m_cancel").onclick = closeModal;
+      document.getElementById("m_save").onclick = async () => {
+        const client_id = clientSel.value;
+        const contract_id = contractSel.value;
+        const type = document.getElementById("m_type").value;
+        const scheduled_at = document.getElementById("m_dt").value;
+        const technician_name = document.getElementById("m_tech").value.trim();
+        const equipment_checklist = document.getElementById("m_eq").value.trim();
+        const notes = document.getElementById("m_obs").value.trim();
+        const status = document.getElementById("m_status").value;
+
+        if(!required(client_id) || !required(contract_id) || !required(type) || !required(scheduled_at)){
+          return toast("Validação", "Preencha os campos obrigatórios (*)");
+        }
+
+        try{
+          const { error } = await sb.from("maintenances").insert({
+            client_id, contract_id, type, scheduled_at, technician_name, equipment_checklist, notes, status
+          });
+          if(error) throw error;
+          toast("Sucesso", "Manutenção cadastrada.");
+          closeModal();
+          await hydrateAdmin();
+        }catch(e){
+          toast("Erro", e.message || "Falha ao salvar manutenção.");
+        }
+      };
+    }
+
+    function escapeHtml(str){
+      return String(str || "")
+        .replaceAll("&","&amp;")
+        .replaceAll("<","&lt;")
+        .replaceAll(">","&gt;")
+        .replaceAll('"',"&quot;")
+        .replaceAll("'","&#039;");
+    }
+
+    /* =========
+      Settings modal (Supabase URL + anon key)
+      ========= */
+    function openSettings(){
+      const cfg = getCfg() || { url:"", anonKey:"" };
+      openModal("⚙️ Config Supabase", `
+        <p class="mini">
+          Cole aqui a <b>Project URL</b> e a <b>anon public key</b> do Supabase.<br>
+          (Supabase → Project Settings → API)
+        </p>
+
+        <div class="grid2">
+          <div class="field" style="grid-column:1/-1">
+            <label>Project URL *</label>
+            <input id="s_url" placeholder="https://xxxx.supabase.co" value="${escapeHtml(cfg.url)}">
+          </div>
+          <div class="field" style="grid-column:1/-1">
+            <label>Anon public key *</label>
+            <textarea id="s_key" placeholder="eyJhbGciOi...">${escapeHtml(cfg.anonKey)}</textarea>
+          </div>
+        </div>
+
+        <div class="actions-bar">
+          <div class="actions-left">
+            <button class="btn neutral" id="m_cancel" type="button">⬅️ Cancelar</button>
+          </div>
+          <div class="actions-right">
+            <button class="btn primary" id="m_save" type="button">💾 Salvar</button>
+          </div>
+        </div>
+
+        <div class="hint">
+          Depois de salvar, recarregue a página se quiser. O Supabase mantém a sessão automaticamente.
+        </div>
+      `);
+
+      document.getElementById("m_cancel").onclick = closeModal;
+      document.getElementById("m_save").onclick = async () => {
+        const url = document.getElementById("s_url").value.trim();
+        const anonKey = document.getElementById("s_key").value.trim();
+        if(!url || !anonKey) return toast("Validação", "Preencha URL e anon key.");
+        setCfg({ url, anonKey });
+        supabase = null; // reset
+        ensureClient();
+        toast("Salvo", "Configuração salva. Agora faça login.");
+        closeModal();
+        await syncTopbar();
+      };
+    }
+
+    /* =========
+      Auth actions
+      ========= */
+    async function doLogin(){
+      const sb = ensureClient();
+      if(!sb){ toast("Configuração", "Configure o Supabase primeiro."); return; }
+
+      const email = el("email").value.trim().toLowerCase();
+      const password = el("password").value;
+
+      if(!email || !password){ return toast("Validação", "Preencha e-mail e senha."); }
+
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      if(error){ toast("Não entrou", error.message); return; }
+      toast("Bem-vindo(a)", "Login realizado.");
+      await syncTopbar();
+
+      // Route by role
+      try{
+        const s = await getSession();
+        const prof = await getProfile(s.user.id);
+        if(prof.role === "admin") await goAdmin();
+        else await goClient();
+      }catch{
+        await goClient();
+      }
+    }
+
+    async function doLogout(){
+      const sb = ensureClient();
+      if(!sb){ toast("Ok", "Você já está deslogado."); return; }
+      await sb.auth.signOut();
+      toast("Saiu", "Sessão finalizada.");
+      await syncTopbar();
+      await goLogin();
+    }
+
+    async function sendReset(){
+      const sb = ensureClient();
+      if(!sb){ toast("Configuração", "Configure o Supabase primeiro."); return; }
+
+      const email = el("resetEmail").value.trim().toLowerCase();
+      if(!email) return toast("Validação", "Digite seu e-mail.");
+
+      // redirectTo should be your Netlify domain
+      const redirectTo = window.location.origin;
+      const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo });
+      if(error){ toast("Erro", error.message); return; }
+      toast("Enviado", "Se esse e-mail existir, você receberá um link de recuperação.");
+    }
+
+    /* =========
+      Wiring
+      ========= */
+        el("btnGoResetTop").addEventListener("click", goReset);
+el("btnGoLogin").addEventListener("click", goLogin);
+    el("btnLogout").addEventListener("click", doLogout);
+
+    el("btnLogin").addEventListener("click", doLogin);
+
+    el("btnGoResetInline").addEventListener("click", goReset);
+    bindPasswordToggles();
+    document.getElementById("lnkSettings")?.addEventListener("click", (e)=>{ e.preventDefault(); openSettings(); });
+    el("btnBackToLogin").addEventListener("click", goLogin);
+    el("btnSendReset").addEventListener("click", sendReset);
+    tabs.client.addEventListener("click", goClient);
+    tabs.reset.addEventListener("click", goReset);
+
+    el("btnNewClient").addEventListener("click", openNewClient);
+    el("btnNewContract").addEventListener("click", openNewContract);
+    el("btnNewMaint").addEventListener("click", openNewMaint);
+    el("btnRefreshAdmin").addEventListener("click", hydrateAdmin);
+    el("btnHowRls").addEventListener("click", () => openModal("🛡️ RLS (regras de acesso)", `
+      <p class="mini">
+        As policies no Supabase garantem que:<br>
+        • Cliente só vê contratos/manutenções do próprio <b>client_id</b><br>
+        • Admin consegue ver tudo<br><br>
+        Isso não depende do HTML — é segurança no banco.
+      </p>
+      <div class="actions-bar">
+        <div class="actions-left"><button class="btn neutral" id="m_close" type="button">⬅️ Fechar</button></div>
+        <div class="actions-right"><button class="btn edit" id="m_hint" type="button">📄 Onde está o SQL?</button></div>
+      </div>
+    `));
+    document.addEventListener("click", (e) => {
+      if(e.target && e.target.id === "m_close") closeModal();
+      if(e.target && e.target.id === "m_hint") toast("SQL", "Arquivo: supabase_setup_rdk.sql");
+    });
+
+    // Init
+    await syncTopbar();
+    const sb = ensureClient();
+    if(sb){
+      const session = await getSession();
+      if(session){
+        try{
+          const prof = await getProfile(session.user.id);
+          if(prof.role === "admin") await goAdmin();
+          else await goClient();
+        }catch{
+          await goClient();
+        }
+      }else{
+        await goLogin();
+      }
+    }else{
+      await goLogin();
+      toast("Configuração", "Configure a conexão para ativar.");
+      openSettings();
+    }
+  </script>
+</body>
+</html>
